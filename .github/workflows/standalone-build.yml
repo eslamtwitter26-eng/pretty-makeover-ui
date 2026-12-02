@@ -1,0 +1,55 @@
+name: Build standalone Pro Analyser
+on:
+  push:
+    branches: [feature/eg-journal-import]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build standalone browser app
+        run: |
+          cat > analyser.html <<'EOF'
+          <!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EG-Finance Pro Analyser</title><style>html,body{margin:0;background:#05070f;color:#e2e8f0}</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500;700&display=swap"></head><body><div id="root"></div><script type="module" src="/src/standalone-entry.tsx"></script></body></html>
+          EOF
+          cat > src/standalone-entry.tsx <<'EOF'
+          import React from "react";
+          import { createRoot } from "react-dom/client";
+          import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+          import { I18nProvider } from "./components/I18nProvider";
+          import { TradingApp } from "./components/TradingApp";
+          import "./styles.css";
+          createRoot(document.getElementById("root")!).render(<QueryClientProvider client={new QueryClient()}><I18nProvider><TradingApp /></I18nProvider></QueryClientProvider>);
+          EOF
+          cat > standalone.config.mjs <<'EOF'
+          import {defineConfig} from 'vite';
+          import react from '@vitejs/plugin-react';
+          import tailwindcss from '@tailwindcss/vite';
+          import {fileURLToPath} from 'node:url';
+          export default defineConfig({base:'./',plugins:[react(),tailwindcss()],resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},build:{outDir:'dist-standalone',assetsInlineLimit:10000000,cssCodeSplit:false,rollupOptions:{input:'analyser.html',output:{inlineDynamicImports:true}}}});
+          EOF
+          npx vite build --config standalone.config.mjs
+          node --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const root='dist-standalone';
+          let html=fs.readFileSync(root+'/analyser.html','utf8');
+          html=html.replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,(_,src)=>'<script type="module">'+fs.readFileSync(path.join(root,src),'utf8').replace(/<\/script/gi,'<\\/script')+'</script>');
+          html=html.replace(/<link\b[^>]*\bhref="([^"]+\.css)"[^>]*>/g,(_,src)=>'<style>'+fs.readFileSync(path.join(root,src),'utf8').replace(/<\/style/gi,'<\\/style')+'</style>');
+          if(/<script[^>]*src=/.test(html)||!html.includes('Import Trading Journal'))throw Error('Standalone output invalid');
+          fs.mkdirSync('standalone-output',{recursive:true});
+          fs.writeFileSync('standalone-output/pro-analyser.html',html);
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pro-analyser-standalone
+          path: standalone-output/pro-analyser.html
+          retention-days: 7
