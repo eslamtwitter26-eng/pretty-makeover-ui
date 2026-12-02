@@ -4,6 +4,8 @@ on:
     branches: [feature/eg-journal-import]
 permissions:
   contents: read
+  pages: write
+  id-token: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -53,3 +55,25 @@ jobs:
           name: pro-analyser-standalone
           path: standalone-output/pro-analyser.html
           retention-days: 7
+      - name: Prepare HTTPS browser app
+        run: |
+          mkdir -p pages-output
+          cp standalone-output/pro-analyser.html pages-output/index.html
+          touch pages-output/.nojekyll
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-output
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy static app
+        id: deployment
+        uses: actions/deploy-pages@v4
