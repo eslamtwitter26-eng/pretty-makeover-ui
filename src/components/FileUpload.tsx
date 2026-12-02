@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { JournalImport } from "@/components/JournalImport";
 import { CursorGlow } from "@/components/CursorGlow";
 import { Upload, FileSpreadsheet, AlertCircle, ShieldCheck, Sparkles, LineChart, PlayCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ const HIGHLIGHTS = [
 ];
 
 export function FileUpload({ onFileLoaded, onTryDemo, lang, isAnalyzing }: FileUploadProps) {
+  const [journalOpen, setJournalOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -36,6 +38,8 @@ export function FileUpload({ onFileLoaded, onTryDemo, lang, isAnalyzing }: FileU
     },
     [onFileLoaded],
   );
+
+  if (journalOpen) return <JournalImport onBack={() => setJournalOpen(false)} />;
 
   return (
     <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
@@ -140,6 +144,11 @@ export function FileUpload({ onFileLoaded, onTryDemo, lang, isAnalyzing }: FileU
           <p className="mt-5 text-center text-[11px] text-muted-foreground">
             Supported: MetaTrader 4 / 5 Positions report exported as .xlsx
           </p>
+
+          <button type="button" disabled={isAnalyzing} onClick={() => setJournalOpen(true)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-primary/35 bg-primary/10 px-4 py-3 text-sm font-bold text-foreground transition-colors hover:bg-primary/20 disabled:opacity-50">
+            <FileSpreadsheet className="h-4 w-4 text-primary" />
+            Import Trading Journal · استيراد المذكرة
+          </button>
 
           {onTryDemo && (
             <>
